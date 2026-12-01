@@ -1,0 +1,56 @@
+.nh
+.TH "GH-EVENT-SUBSCRIPTION" "1" "Nov 2026" "GitHub CLI 2.106.0" "GitHub CLI manual"
+
+.SH NAME
+gh-event-subscription - Manage event subscriptions (preview)
+
+
+.SH SYNOPSIS
+\fBgh event subscription <command> [flags]\fR
+
+
+.SH DESCRIPTION
+Manage the event subscriptions of your account.
+
+.PP
+A subscription selects the event types to deliver for one resource, and \fBgh event listen\fR
+receives its events. Subscriptions expire after 24 hours, and each account can have a limited
+number of them at a time.
+
+
+.SH AVAILABLE COMMANDS
+.TP
+\fBgh-event-subscription-create(1)\fR
+Create an event subscription (preview)
+
+.TP
+\fBgh-event-subscription-delete(1)\fR
+Delete an event subscription (preview)
+
+.TP
+\fBgh-event-subscription-list(1)\fR
+List event subscriptions (preview)
+
+.TP
+\fBgh-event-subscription-view(1)\fR
+View an event subscription (preview)
+
+
+.SH EXIT CODES
+0: Successful execution
+
+.PP
+1: Error
+
+.PP
+2: Command canceled
+
+.PP
+4: Authentication required
+
+.PP
+NOTE: Specific commands may have additional exit codes. Refer to the command's help for more information.
+
+
+.SH SEE ALSO
+\fBgh-event(1)\fR

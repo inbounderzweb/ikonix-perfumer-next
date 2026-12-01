@@ -10,7 +10,7 @@ import { CartDrawer } from "./cart-drawer";
 const SITE = "/ikonix/site";
 const WHATSAPP = "https://wa.me/919019951335";
 
-// Legacy "Products" mega-menu targets (mens / women's / all / best sellers).
+// Legacy "Products" mega-menu targetss (mens / women's / all / best sellers).
 const COLLECTIONS = [
   { label: "Men’s Perfume", href: "/shop?cat=mens" },
   { label: "Women’s Perfume", href: "/shop?cat=womens" },
