@@ -3,10 +3,13 @@ import MailComposer from "nodemailer/lib/mail-composer";
 
 /**
  * Gmail API sender (OAuth 2.0, refresh-token based). No Gmail password / App Password anywhere.
- * Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GMAIL_REFRESH_TOKEN (scope gmail.send), GMAIL_SENDER (the authorised mailbox).
+ * Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GMAIL_REFRESH_TOKEN or GOOGLE_REFRESH_TOKEN (scope gmail.send), GMAIL_SENDER or EMAIL_FROM_ADDRESS (the authorised mailbox).
  * Optional: EMAIL_FROM_NAME, EMAIL_REPLY_TO. Get the refresh token once with `npm run gmail:auth`.
  */
-export const emailConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN && process.env.GMAIL_SENDER);
+// Also accepts the names already used in .env (GOOGLE_REFRESH_TOKEN, EMAIL_FROM_ADDRESS).
+const refreshToken = () => (process.env.GMAIL_REFRESH_TOKEN || process.env.GOOGLE_REFRESH_TOKEN)?.trim();
+const senderAddress = () => (process.env.GMAIL_SENDER || process.env.EMAIL_FROM_ADDRESS)?.trim();
+export const emailConfigured = () => process.env.EMAIL_ENABLED?.trim().toLowerCase() !== "false" && !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && refreshToken() && senderAddress());
 
 export class EmailError extends Error { constructor(message: string, readonly temporary: boolean) { super(message); } }
 
@@ -20,7 +23,7 @@ async function accessToken(): Promise<string> {
   try {
     res = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, cache: "no-store", signal: AbortSignal.timeout(10_000),
-      body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, refresh_token: process.env.GMAIL_REFRESH_TOKEN!, grant_type: "refresh_token" }),
+      body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, refresh_token: refreshToken()!, grant_type: "refresh_token" }),
     });
   } catch { throw new EmailError("Could not reach Google to renew the access token", true); }
   const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
@@ -31,13 +34,13 @@ async function accessToken(): Promise<string> {
 
 const raw = (m: ConstructorParameters<typeof MailComposer>[0]) => new Promise<Buffer>((resolve, reject) => new MailComposer(m).compile().build((e, b) => (e ? reject(e) : resolve(b))));
 
-export type MailInput = { to: string; subject: string; html: string; text: string; attachments?: { filename: string; content: Uint8Array; contentType: string }[] };
+export type MailInput = { to: string; replyTo?: string; subject: string; html: string; text: string; attachments?: { filename: string; content: Uint8Array; contentType: string }[] };
 
 async function once(m: MailInput): Promise<string | undefined> {
-  const sender = process.env.GMAIL_SENDER!;
+  const sender = senderAddress()!;
   const msg = await raw({
     from: process.env.EMAIL_FROM_NAME ? { name: process.env.EMAIL_FROM_NAME.replace(/[\r\n"<>]/g, "").trim(), address: sender } : sender,
-    replyTo: process.env.EMAIL_REPLY_TO && validEmail(process.env.EMAIL_REPLY_TO) ? process.env.EMAIL_REPLY_TO : undefined,
+    replyTo: m.replyTo && validEmail(m.replyTo) ? m.replyTo : process.env.EMAIL_REPLY_TO && validEmail(process.env.EMAIL_REPLY_TO) ? process.env.EMAIL_REPLY_TO : undefined,
     to: m.to, subject: m.subject.replace(/[\r\n]+/g, " "), html: m.html, text: m.text,
     attachments: m.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.content), contentType: a.contentType })),
   });

@@ -14,7 +14,7 @@ const WHATSAPP = "https://wa.me/919019951335";
 const COLLECTIONS = [
   { label: "Men’s Perfume", href: "/shop?cat=mens" },
   { label: "Women’s Perfume", href: "/shop?cat=womens" },
-  { label: "best sellers", href: "/shop?cat=featured" },
+  { label: "Best Sellers", href: "/shop?cat=featured" },
 ];
 
 export function Header() {

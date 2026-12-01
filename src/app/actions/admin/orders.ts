@@ -64,6 +64,7 @@ export async function updateOrderStatus(raw: unknown): Promise<OrderResult> {
       await audit(admin, "order.cancel", "Order", v.orderNumber, { before: { status: o.status } });
       queueOrderNotification(o._id, "CANCELLED", o.status);
       revalidatePath("/admin/orders");
+      revalidatePath(`/admin/orders/${v.orderNumber}`);
       return { ok: true, message: o.paymentStatus === "CAPTURED" ? "Order cancelled and stock returned. Remember to refund the customer." : "Order cancelled." };
     }
     if (v.to === "SHIPPED" && !v.carrier) return { ok: false, error: "Enter the courier name to mark as shipped." };
@@ -105,6 +106,7 @@ export async function updateOrderStatus(raw: unknown): Promise<OrderResult> {
     await audit(admin, "order.status", "Order", v.orderNumber, { before: { status: o.status }, after: { status: v.to } });
     queueOrderNotification(o._id, v.to as OrderEvent, o.status);
     revalidatePath("/admin/orders");
+    revalidatePath(`/admin/orders/${v.orderNumber}`);
     return { ok: true, ...(warnings.length ? { message: `Updated. ${warnings.join(" ")}` } : {}) };
   } catch (e) { return failure(e); }
 }
@@ -160,6 +162,7 @@ export async function postOrderUpdate(raw: unknown): Promise<OrderResult> {
     if (v.description) await Order.updateOne({ _id: o._id }, { $push: { statusHistory: { from: o.status, to: o.status, description: v.description, actorType: "ADMIN", actorUserId: admin.id } } } as never);
     await audit(admin, "order.update", "Order", v.orderNumber, { after: { description: v.description, carrier: v.carrier, trackingNumber: v.trackingNumber } });
     revalidatePath("/admin/orders");
+    revalidatePath(`/admin/orders/${v.orderNumber}`);
     return { ok: true, message: ["Update saved. The customer will see it on their order.", ...warnings].join(" ") };
   } catch (e) { return failure(e); }
 }

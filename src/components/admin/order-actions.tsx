@@ -12,7 +12,10 @@ export function OrderActions({ orderNumber, next, canWrite }: { orderNumber: str
   const router = useRouter();
   const [pending, start] = useTransition();
   const [res, setRes] = useState<OrderResult | null>(null);
-  const [to, setTo] = useState(next.find((n) => n !== "CANCELLED") ?? next[0] ?? "");
+  const fallback = next.find((n) => n !== "CANCELLED") ?? next[0] ?? "";
+  const [picked, setTo] = useState(fallback);
+  // `next` changes when router.refresh() brings the new status; a pick that is no longer allowed falls back to the new default.
+  const to = next.includes(picked) ? picked : fallback;
   const [ship, setShip] = useState({ carrier: "", trackingNumber: "", note: "", description: "", estimatedDeliveryDate: "" });
   const [upd, setUpd] = useState({ carrier: "", trackingNumber: "", estimatedDeliveryDate: "", description: "" });
   const run = (fn: () => Promise<OrderResult>) => start(async () => { const r = await fn(); setRes(r); if (r.ok) router.refresh(); });
@@ -25,7 +28,7 @@ export function OrderActions({ orderNumber, next, canWrite }: { orderNumber: str
       {res && <Notice tone={res.ok ? "ok" : "danger"}>{res.ok ? res.message ?? "Updated." : res.error}</Notice>}
       {canWrite && next.length > 0 && (
         <Card title="Update status">
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (to === "CANCELLED" && !confirm("Cancel this order and return its stock?")) return; run(() => updateOrderStatus({ orderNumber, to, ...ship })); }}>
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (to === "CANCELLED" && !confirm("Cancel this order and return its stock?")) return; run(async () => { const r = await updateOrderStatus({ orderNumber, to, ...ship }); if (r.ok) setShip({ carrier: "", trackingNumber: "", note: "", description: "", estimatedDeliveryDate: "" }); return r; }); }}>
             <Field label="Move to" htmlFor="to"><select id="to" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)}>{next.map((n) => <option key={n} value={n}>{label(n)}</option>)}</select></Field>
             {to === "SHIPPED" && (
               <div className="grid gap-3 sm:grid-cols-2">
