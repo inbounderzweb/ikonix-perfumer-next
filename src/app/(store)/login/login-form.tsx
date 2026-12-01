@@ -1,17 +1,27 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { sendLoginOtp, verifyLoginOtp, type OtpState } from "@/app/actions/customer/auth";
+import { completeLoginWithName, sendLoginOtp, verifyLoginOtp, type OtpState } from "@/app/actions/customer/auth";
+
+type Stamped = (NonNullable<OtpState> & { at: number }) | undefined;
+const stamp = (fn: (p: OtpState, f: FormData) => Promise<OtpState>) => async (p: Stamped, f: FormData): Promise<Stamped> => {
+  const r = await fn(p, f);
+  return r && { ...r, at: Date.now() };
+};
+const sendStep = stamp(sendLoginOtp), verifyStep = stamp(verifyLoginOtp), nameStep = stamp(completeLoginWithName);
 
 const input = "w-full rounded-lg border border-[#d9c9bf] bg-white px-4 py-3 font-fancy text-[#3f342c] outline-none focus:border-[#8C7367]";
 const btn = "w-full rounded-full bg-[#b49d91] px-6 py-3 font-fancy text-[#3f342c] transition hover:bg-[#a38c80] disabled:opacity-60";
 
 export function LoginForm({ next, google, initialError, mock, resendSeconds }: { next: string; google: boolean; initialError?: string; mock: boolean; resendSeconds: number }) {
-  const [sendState, send, sending] = useActionState<OtpState, FormData>(sendLoginOtp, undefined);
-  const [verifyState, verify, verifying] = useActionState<OtpState, FormData>(verifyLoginOtp, undefined);
-  const [editedFor, setEditedFor] = useState<OtpState>(undefined);
-  const state = verifyState ?? sendState;
+  const [sendState, send, sending] = useActionState<Stamped, FormData>(sendStep, undefined);
+  const [verifyState, verify, verifying] = useActionState<Stamped, FormData>(verifyStep, undefined);
+  const [nameState, saveName, saving] = useActionState<Stamped, FormData>(nameStep, undefined);
+  const [editedFor, setEditedFor] = useState<Stamped>(undefined);
+  // Show whichever step answered last (e.g. an expired name ticket sends the customer back to the mobile step).
+  const state = [sendState, verifyState, nameState].reduce<Stamped>((a, b) => (b && (!a || b.at > a.at) ? b : a), undefined);
   const editing = sendState !== undefined && editedFor === sendState; // a fresh send result ends "change number" mode
+  const onName = state?.step === "name";
   const onCode = state?.step === "code" && !editing;
   const mobile = state?.mobile ?? "";
   const error = state?.error ?? initialError;
@@ -29,7 +39,18 @@ export function LoginForm({ next, google, initialError, mock, resendSeconds }: {
           <div className="my-5 flex items-center gap-3 text-xs text-[#8C7367]"><span className="h-px flex-1 bg-[#e7dbd3]" />or<span className="h-px flex-1 bg-[#e7dbd3]" /></div>
         </>
       )}
-      {!onCode ? (
+      {onName ? (
+        <form action={saveName} className="space-y-4">
+          <input type="hidden" name="mobile" value={mobile} />
+          <input type="hidden" name="ticket" value={state?.ticket ?? ""} />
+          <input type="hidden" name="isNew" value={state?.isNew ? "1" : "0"} />
+          <input type="hidden" name="next" value={next} />
+          <p className="font-fancy text-sm text-[#53443D]">{state?.isNew ? "Welcome! Your number is verified." : "Your number is verified."} Tell us your name to finish signing in.</p>
+          <label className="block font-fancy text-sm text-[#53443D]" htmlFor="name">Your name</label>
+          <input id="name" name="name" autoComplete="name" placeholder="Full name" minLength={2} maxLength={80} required autoFocus className={input} />
+          <button className={btn} disabled={saving}>{saving ? "Saving…" : "Continue"}</button>
+        </form>
+      ) : !onCode ? (
         <form action={send} className="space-y-4">
           <label className="block font-fancy text-sm text-[#53443D]" htmlFor="mobile">Mobile number</label>
           <div className="flex gap-2">

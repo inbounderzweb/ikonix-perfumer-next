@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/server/db";
 import { Order, User } from "@/server/models";
 
-export type LoginUser = { id: string; created: boolean } | { error: string };
+export type LoginUser = { id: string; created: boolean; name?: string } | { error: string };
 const SUSPENDED = "This account is not available. Please contact support.";
 
 /**
@@ -21,12 +21,12 @@ async function linkLegacyGuestOrders(userId: unknown, mobile: string) {
 /** After a verified OTP: finds the customer who owns this mobile, or creates one. */
 export async function userForVerifiedMobile(mobile: string): Promise<LoginUser> {
   await db();
-  const found = (await User.findOne({ mobile, deletedAt: null }, "status").lean()) as unknown as { _id: { toString(): string }; status: string } | null;
+  const found = (await User.findOne({ mobile, deletedAt: null }, "status name").lean()) as unknown as { _id: { toString(): string }; status: string; name?: string } | null;
   if (found) {
     if (found.status !== "ACTIVE") return { error: SUSPENDED };
     await User.updateOne({ _id: found._id }, { lastLoginAt: new Date(), mobileVerifiedAt: new Date() });
     await linkLegacyGuestOrders(found._id, mobile);
-    return { id: found._id.toString(), created: false };
+    return { id: found._id.toString(), created: false, name: found.name?.trim() || undefined };
   }
   try {
     const u = await User.create({ mobile, mobileVerifiedAt: new Date(), lastLoginAt: new Date() });
@@ -34,8 +34,8 @@ export async function userForVerifiedMobile(mobile: string): Promise<LoginUser> 
     return { id: String(u._id), created: true };
   } catch (e) {
     if ((e as { code?: number }).code === 11000) { // created concurrently by a parallel verification
-      const again = (await User.findOne({ mobile }, "_id").lean()) as unknown as { _id: { toString(): string } } | null;
-      if (again) { await linkLegacyGuestOrders(again._id, mobile); return { id: again._id.toString(), created: false }; }
+      const again = (await User.findOne({ mobile }, "_id name").lean()) as unknown as { _id: { toString(): string }; name?: string } | null;
+      if (again) { await linkLegacyGuestOrders(again._id, mobile); return { id: again._id.toString(), created: false, name: again.name?.trim() || undefined }; }
     }
     throw e;
   }
