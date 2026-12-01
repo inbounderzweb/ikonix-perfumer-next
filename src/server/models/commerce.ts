@@ -133,6 +133,11 @@ const orderSchema = new Schema(
     deliveredAt: Date,
     ipAddress: String,
     userAgent: String,
+    // Last campaign click (UTM) of this browser within the attribution window, copied at checkout. Absent = no campaign.
+    attribution: {
+      type: new Schema({ visitorId: String, visitId: ObjectId, source: String, medium: String, campaign: String, term: String, content: String, landedAt: Date }, { _id: false }),
+      default: undefined,
+    },
     // Present only on orders imported from the previous site: original ids/status/address text for audit. Imported orders are read-only history.
     legacy: { type: Schema.Types.Mixed, default: undefined },
   },
@@ -148,6 +153,8 @@ orderSchema.pre("validate", function () {
   if (this.grandTotal !== expected) this.invalidate("grandTotal", `grandTotal ${this.grandTotal} != ${expected}`);
 });
 orderSchema.index({ userId: 1, placedAt: -1 });
+orderSchema.index({ "attribution.visitorId": 1 }, { sparse: true });
+orderSchema.index({ "attribution.source": 1, "attribution.campaign": 1, placedAt: -1 }, { sparse: true });
 orderSchema.index({ status: 1, placedAt: -1 });
 orderSchema.index({ paymentStatus: 1, placedAt: -1 });
 orderSchema.index({ "contact.phone": 1 });

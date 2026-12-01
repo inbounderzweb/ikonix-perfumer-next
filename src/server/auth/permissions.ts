@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   "delivery.read", "delivery.write",
   "tracking.configure",
   "promotions.write",
+  "marketing.read",
   "staff.manage",
   "audit.read",
 ] as const;
@@ -26,8 +27,8 @@ export const ROLES = {
     permissions: ["dashboard.view", "orders.read", "orders.write", "orders.refund", "delivery.read", "delivery.write", "customers.read", "products.read"] as Permission[],
   },
   MARKETING_MANAGER: {
-    name: "Marketing manager", description: "Offers and media.",
-    permissions: ["dashboard.view", "products.read", "media.read", "media.write", "promotions.write"] as Permission[],
+    name: "Marketing manager", description: "Offers, media and campaign leads.",
+    permissions: ["dashboard.view", "products.read", "media.read", "media.write", "promotions.write", "marketing.read"] as Permission[],
   },
   SUPPORT_STAFF: {
     name: "Support staff", description: "Read-only orders and customers.",

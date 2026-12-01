@@ -15,6 +15,7 @@ import { clientMeta } from "@/server/auth/request";
 import { getDeliveryArea } from "@/server/commerce/delivery-area";
 import { notServiceableMessage, serviceable } from "@/lib/delivery-area";
 import { getCustomer } from "@/server/auth/customer-session";
+import { attributionForCheckout } from "@/server/marketing/campaigns";
 
 export type Quote = { ok: true; subtotal: number; shipping: number; discount: number; tax: number; total: number; methods: Awaited<ReturnType<typeof activeShippingMethods>> } | { ok: false; error: string };
 
@@ -93,6 +94,7 @@ export async function createCheckout(raw: unknown): Promise<CheckoutResult> {
 
   const token = randomToken(24);
   const orderNumber = await nextOrderNumber();
+  const attribution = await attributionForCheckout(me?.id ?? null);
   const addr = { fullName: input.contact.name, phone: input.contact.phone, line1: input.address.line1, line2: input.address.line2 || undefined, landmark: input.address.landmark || undefined, city: input.address.city, state: input.address.state, postalCode: input.address.postalCode, country: "IN" };
   let order;
   try {
@@ -106,7 +108,7 @@ export async function createCheckout(raw: unknown): Promise<CheckoutResult> {
       shippingAddress: addr, billingAddress: addr, shippingMethodId: priced.method.id, shippingMethodName: priced.method.name,
       customerNote: input.customerNote || undefined, idempotencyKey: input.idempotencyKey, accessTokenHash: sha256(token),
       reservationExpiresAt: new Date(Date.now() + RESERVATION_MS), statusHistory: [{ from: null, to: "PENDING", note: "Order created", actorType: "CUSTOMER" }],
-      ipAddress: ip, userAgent,
+      ipAddress: ip, userAgent, attribution,
     });
   } catch (e) {
     await rollbackHolds();

@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { Session, User } from "@/server/models";
 import { randomToken, sha256 } from "./crypto";
 import { clientMeta } from "./request";
+import { linkVisitorToUser } from "@/server/marketing/campaigns";
 
 // Opaque, server-revocable token in an HttpOnly cookie (no tokens in localStorage). Only its SHA-256 is stored.
 // Lifetime is configurable in .env: CUSTOMER_SESSION_DAYS (absolute, default 30) and CUSTOMER_SESSION_IDLE_DAYS (sliding, default 30,
@@ -38,6 +39,7 @@ export async function createCustomerSession(userId: Types.ObjectId | string, met
     deviceLabel: /Mobile|Android|iPhone/i.test(meta.userAgent) ? "Mobile browser" : "Computer browser",
   });
   (await cookies()).set(CUSTOMER_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: absoluteMs / 1000 });
+  await linkVisitorToUser(userId); // campaign clicks made before signing in now show under this customer
 }
 
 /** The signed-in customer, or null. Identity always comes from this verified session, never from client input. */
