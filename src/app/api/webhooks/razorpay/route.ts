@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/server/db";
 import { Order, Payment, Refund, WebhookEvent } from "@/server/models";
 import { markOrderPaid } from "@/server/commerce/orders";
-import { verifyWebhookSignature, webhookConfigured } from "@/server/commerce/razorpay";
+import { RazorpayError, captureRazorpayPayment, fetchRazorpayPayment, verifyWebhookSignature, webhookConfigured } from "@/server/commerce/razorpay";
 
 export const runtime = "nodejs";
 
@@ -41,20 +41,38 @@ export async function POST(req: Request) {
   let error: string | undefined;
   try {
     const pay = body.payload?.payment?.entity;
-    if ((type === "payment.captured" || type === "order.paid") && (pay?.order_id || body.payload?.order?.entity?.id)) {
+    if ((type === "payment.captured" || type === "order.paid" || type === "payment.authorized") && (pay?.order_id || body.payload?.order?.entity?.id)) {
       const rzOrderId = (pay?.order_id ?? body.payload?.order?.entity?.id) as string;
-      const payment = (await Payment.findOne({ providerOrderId: rzOrderId }).lean()) as unknown as { orderId: unknown; amount: number } | null;
-      const paid = pay ?? undefined;
+      const payment = (await Payment.findOne({ providerOrderId: rzOrderId }).lean()) as unknown as { orderId: unknown; amount: number; status: string; providerPaymentId?: string } | null;
+      let paid = pay ?? undefined;
       if (!payment) error = `No payment for razorpay order ${rzOrderId}`;
       else if (!paid?.id || paid.amount !== payment.amount) error = "Amount mismatch or missing payment id; needs manual review";
-      else await markOrderPaid(payment.orderId as string, { providerPaymentId: paid.id, method: paid.method, methodDetail: (paid.vpa ?? paid.bank ?? paid.wallet ?? paid.card?.network) as string | undefined, fromWebhook: true });
+      else {
+        const paymentId = paid.id;
+        if (type === "payment.authorized" && payment.status === "CAPTURED" && payment.providerPaymentId !== paymentId) {
+          // A second payment for an order that is already paid: leave it uncaptured so Razorpay refunds it automatically.
+          paid = undefined;
+        } else if (type === "payment.authorized") {
+          // The customer paid but may never have come back to the site (closed tab, lost network). Capture it here so
+          // Razorpay doesn't auto-refund it; the payment.captured that follows is then acknowledged as "already".
+          try { paid = (await captureRazorpayPayment(paymentId, payment.amount)) as unknown as Entity; }
+          catch (e) {
+            if (!(e instanceof RazorpayError)) throw e;
+            paid = (await fetchRazorpayPayment(paymentId)) as unknown as Entity; // already captured by the browser flow
+          }
+          if (paid.status !== "captured") error = `Payment ${paymentId} is ${paid.status}, not captured`;
+        }
+        if (!error && paid) await markOrderPaid(payment.orderId as string, { providerPaymentId: paymentId, method: paid.method, methodDetail: (paid.vpa ?? paid.bank ?? paid.wallet ?? paid.card?.network) as string | undefined, fromWebhook: true });
+      }
     } else if (type === "payment.failed" && pay?.order_id) {
       const p = await Payment.findOneAndUpdate({ providerOrderId: pay.order_id, status: { $ne: "CAPTURED" } }, { status: "FAILED", providerPaymentId: pay.id, method: pay.method, failureCode: pay.error_code, failureReason: pay.error_description });
       // The order stays PENDING so the customer can retry until the stock hold lapses.
       if (p) await Order.updateOne({ _id: (p as unknown as { orderId: unknown }).orderId, paymentStatus: { $ne: "CAPTURED" } }, { paymentStatus: "FAILED" });
     } else if ((type === "refund.processed" || type === "refund.failed") && body.payload?.refund?.entity?.id) {
       const rf = body.payload.refund.entity;
-      await Refund.updateOne({ providerRefundId: rf.id }, { status: type === "refund.processed" ? "PROCESSED" : "FAILED", ...(type === "refund.processed" ? { processedAt: new Date() } : {}) });
+      const r = await Refund.updateOne({ providerRefundId: rf.id }, { status: type === "refund.processed" ? "PROCESSED" : "FAILED", ...(type === "refund.processed" ? { processedAt: new Date() } : {}) });
+      // Arrived before the admin action saved the refund id: fail so Razorpay redelivers it a little later.
+      if (!r.matchedCount) error = `No refund row yet for ${rf.id}`;
     }
   } catch (e) {
     error = e instanceof Error ? e.message : "processing failed";
