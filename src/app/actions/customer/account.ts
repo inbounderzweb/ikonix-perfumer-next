@@ -82,11 +82,12 @@ export async function setDefaultAddressAction(id: string): Promise<Res> {
 }
 
 // ── Wishlist ──
-export async function toggleWishlist(productId: string, on: boolean): Promise<Res> {
+export async function toggleWishlist(productId: string, on: boolean, variantId?: string | null): Promise<Res> {
   const c = await getCustomer(); if (!c) return { ok: false, error: "Sign in to save items to your wishlist." };
   if (!objectId.safeParse(productId).success) return { ok: false, error: "Product not found." };
+  if (variantId && !objectId.safeParse(variantId).success) return { ok: false, error: "That size is not available." };
   if (!(await rateLimit(`wish:${c.id}`, 120, 600))) return { ok: false, error: "Too many changes. Slow down a little." };
-  const r: { ok: boolean; error?: string } = on ? await addToWishlist(c.id, productId) : await removeFromWishlist(c.id, productId);
+  const r: { ok: boolean; error?: string } = on ? await addToWishlist(c.id, productId, variantId) : await removeFromWishlist(c.id, productId);
   if (!r.ok) return { ok: false, error: r.error ?? "Could not update wishlist." };
   revalidatePath("/account/wishlist");
   return { ok: true };

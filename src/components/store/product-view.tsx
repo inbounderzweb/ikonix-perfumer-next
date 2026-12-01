@@ -155,7 +155,7 @@ export function ProductView({ product: p, initialVariantId }: { product: Product
             <div className="flex gap-3"><button type="button" disabled={outOfStock} onClick={addToCart}
               className="h-12 w-full rounded-md bg-[#b49d91] font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50">
               {outOfStock ? "Out of Stock" : "Add to Cart"}
-            </button><WishlistButton productId={p.id} /></div>
+            </button><WishlistButton productId={p.id} variantId={variant?.id ?? null} /></div>
             <button type="button" disabled={outOfStock} onClick={() => { addToCart(); setOpen(true); }}
               className="h-12 w-full rounded-md bg-[#2A3443] font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50">
               Buy Now
