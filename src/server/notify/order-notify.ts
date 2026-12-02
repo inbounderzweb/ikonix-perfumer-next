@@ -85,26 +85,37 @@ export async function notifyOrder(orderId: unknown, event: OrderEvent, from?: st
     else await deliverEmail(n._id, o, event, to);
   }
 
-  const adminTo = process.env.EMAIL_ADMIN_TO?.trim();
-  if (event === "CONFIRMED" && adminTo && validEmail(adminTo) && emailConfigured()) {
+  const adminTo = adminInbox();
+  if (event === "CONFIRMED" && adminTo && emailConfigured()) {
     const a = await claim(`${key}:ADMIN`, "EMAIL", "ADMIN_NEW_ORDER", adminTo, o, event, from, "ADMIN");
-    if (a) try {
-      const r = await sendEmail({ to: adminTo, subject: `New paid order ${o.orderNumber} · Rs. ${inr(o.grandTotal)}`, text: `${o.contact.name} (${o.contact.phone}) placed ${o.orderNumber} for Rs. ${inr(o.grandTotal)}.`, html: `<p>${esc(o.contact.name)} (${esc(o.contact.phone)}) placed <b>${esc(o.orderNumber)}</b> for Rs. ${inr(o.grandTotal)}.</p>` });
-      await Notification.updateOne({ _id: a._id }, { $set: { status: "SENT", sentAt: new Date(), providerMessageId: r.messageId }, $inc: { attempts: r.attempts } });
-    } catch (e) { await Notification.updateOne({ _id: a._id }, { $set: { status: "FAILED", lastError: errText(e) } }); }
+    if (a) await deliverAdminNewOrder(a._id, o, adminTo);
   }
 }
 
-/** Admin "Retry" for a FAILED customer notification. Rebuilds the message from the order's current data. */
+/** The store's own inbox for "new paid order" alerts (EMAIL_ADMIN_TO), or null when unset/invalid. */
+const adminInbox = () => { const v = process.env.EMAIL_ADMIN_TO?.trim(); return v && validEmail(v) ? v : null; };
+
+async function deliverAdminNewOrder(nid: unknown, o: NonNullable<Awaited<ReturnType<typeof loadOrder>>>, adminTo: string) {
+  try {
+    const r = await sendEmail({ to: adminTo, subject: `New paid order ${o.orderNumber} · Rs. ${inr(o.grandTotal)}`, text: `${o.contact.name} (${o.contact.phone}) placed ${o.orderNumber} for Rs. ${inr(o.grandTotal)}.`, html: `<p>${esc(o.contact.name)} (${esc(o.contact.phone)}) placed <b>${esc(o.orderNumber)}</b> for Rs. ${inr(o.grandTotal)}.</p>` });
+    await Notification.updateOne({ _id: nid as never }, { $set: { status: "SENT", sentAt: new Date(), providerMessageId: r.messageId, recipient: adminTo, lastError: null }, $inc: { attempts: r.attempts } });
+  } catch (e) { await Notification.updateOne({ _id: nid as never }, { $set: { status: "FAILED", lastError: errText(e) }, $inc: { attempts: 1 } }); }
+}
+
+/** Admin "Retry" for a FAILED notification. Rebuilds the message from the order's current data (store alerts go to the current EMAIL_ADMIN_TO). */
 export async function retryNotification(notificationId: string): Promise<{ ok: boolean; error?: string }> {
   await db();
   const n = (await Notification.findById(notificationId).lean()) as unknown as { _id: Types.ObjectId; status: string; channel: string; recipient: string; audience: string; payload?: { orderId?: unknown; event?: OrderEvent } } | null;
-  if (!n || n.status !== "FAILED" || n.audience !== "CUSTOMER" || !n.payload?.orderId || !n.payload.event) return { ok: false, error: "Only failed customer notifications can be retried." };
+  if (!n || n.status !== "FAILED" || !["CUSTOMER", "ADMIN"].includes(n.audience) || !n.payload?.orderId || !n.payload.event) return { ok: false, error: "Only failed notifications can be retried." };
   const o = await loadOrder(n.payload.orderId);
   if (!o) return { ok: false, error: "Order not found." };
   const claimed = await Notification.updateOne({ _id: n._id, status: "FAILED" }, { $set: { status: "PENDING" } }); // one click = one retry
   if (!claimed.modifiedCount) return { ok: false, error: "This notification is already being retried." };
-  if (n.channel === "SMS") await deliverSms(n._id, o, n.payload.event);
+  if (n.audience === "ADMIN") {
+    const adminTo = adminInbox();
+    if (!adminTo) { await finish(n._id, { status: "FAILED", lastError: "EMAIL_ADMIN_TO is not set" }); return { ok: false, error: "Set EMAIL_ADMIN_TO to the store inbox first." }; }
+    await deliverAdminNewOrder(n._id, o, adminTo);
+  } else if (n.channel === "SMS") await deliverSms(n._id, o, n.payload.event);
   else {
     const to = o.contact.email?.trim().toLowerCase();
     if (!to || !validEmail(to)) { await finish(n._id, { status: "SKIPPED", lastError: "No valid customer email on the order" }); return { ok: false, error: "The order has no valid email address." }; }
