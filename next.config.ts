@@ -6,12 +6,13 @@ const isDev = process.env.NODE_ENV !== "production";
 // origin plus Razorpay Checkout; Next.js needs 'unsafe-inline' for its bootstrap scripts without nonces.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://res.cloudinary.com https://*.googleusercontent.com https://*.razorpay.com",
+  // Google Tag Manager / GA4 / Google ads measurement and the Meta Pixel load only after cookie consent (src/lib/analytics).
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com https://*.googletagmanager.com https://connect.facebook.net`,
+  "style-src 'self' 'unsafe-inline' https://*.googletagmanager.com",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://*.googleusercontent.com https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://*.google.co.in https://www.facebook.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com" + (isDev ? " ws: wss:" : ""),
-  "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+  "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://www.facebook.com https://connect.facebook.net" + (isDev ? " ws: wss:" : ""),
+  "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.googletagmanager.com https://td.doubleclick.net https://www.facebook.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
