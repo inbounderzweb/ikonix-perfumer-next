@@ -3,8 +3,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/app/actions/customer/auth";
+import { CUSTOMER_PROFILE_EDIT_ENABLED } from "@/lib/features";
 
-const LINKS = [["/account", "Overview"], ["/account/orders", "My orders"], ["/account/wishlist", "Wishlist"], ["/account/addresses", "Addresses"], ["/account/profile", "Profile"], ["/account/settings", "Settings"]] as const;
+const ALL_LINKS = [["/account", "Overview"], ["/account/orders", "My orders"], ["/account/wishlist", "Wishlist"], ["/account/addresses", "Addresses"], ["/account/profile", "Profile"], ["/account/settings", "Settings"]] as const;
+const LINKS = ALL_LINKS.filter(([h]) => CUSTOMER_PROFILE_EDIT_ENABLED || h !== "/account/profile");
 
 export function AccountNav({ name, sub, avatar }: { name: string; sub: string; avatar: string }) {
   const path = usePathname();

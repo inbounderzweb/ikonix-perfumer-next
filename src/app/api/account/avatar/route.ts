@@ -7,11 +7,15 @@ import { db } from "@/server/db";
 import { User } from "@/server/models";
 import { storeImage, validateImage } from "@/server/media/cloudinary";
 import { auditCustomer } from "@/server/customer/audit";
+import { CUSTOMER_PROFILE_EDIT_ENABLED } from "@/lib/features";
+
+const disabled = () => NextResponse.json({ error: "Profile photo updates are not available." }, { status: 404 });
 
 export const runtime = "nodejs";
 
 export function POST(req: Request) {
   return handle(async () => {
+    if (!CUSTOMER_PROFILE_EDIT_ENABLED) return disabled();
     assertSameOrigin(req);
     const c = await requireCustomer();
     if (!(await rateLimit(`avatar:${c.id}`, 10, 3600))) return NextResponse.json({ error: "Too many uploads. Try again later." }, { status: 429 });
@@ -29,6 +33,7 @@ export function POST(req: Request) {
 
 export function DELETE(req: Request) {
   return handle(async () => {
+    if (!CUSTOMER_PROFILE_EDIT_ENABLED) return disabled();
     assertSameOrigin(req);
     const c = await requireCustomer();
     await db();

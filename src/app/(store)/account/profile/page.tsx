@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { CUSTOMER_PROFILE_EDIT_ENABLED } from "@/lib/features";
 import { requireCustomerPage } from "@/server/auth/customer-session";
 import { getProfile } from "@/server/customer/profile";
 import { ProfileForm } from "@/components/account/profile-form";
@@ -6,6 +8,7 @@ import { ProfileForm } from "@/components/account/profile-form";
 export const metadata: Metadata = { title: "My Profile", robots: { index: false } };
 
 export default async function ProfilePage() {
+  if (!CUSTOMER_PROFILE_EDIT_ENABLED) redirect("/account");
   const me = await requireCustomerPage("/account/profile");
   const p = await getProfile(me.id);
   if (!p) return null;

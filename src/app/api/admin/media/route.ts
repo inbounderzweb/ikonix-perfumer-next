@@ -11,11 +11,13 @@ import { audit } from "@/server/admin/audit";
 
 export const runtime = "nodejs";
 const MAX_FILES = 10;
+/** Customer profile photos live in "avatars"; the admin library only shows admin uploads. */
+const ADMIN_FOLDERS = MEDIA_FOLDERS.filter((f) => f !== "avatars") as [Exclude<(typeof MEDIA_FOLDERS)[number], "avatars">, ...Exclude<(typeof MEDIA_FOLDERS)[number], "avatars">[]];
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const listQuery = z.object({
   q: z.string().trim().max(100).optional(),
-  folder: z.enum(MEDIA_FOLDERS).optional(),
+  folder: z.enum(ADMIN_FOLDERS).optional(),
   cursor: z.string().regex(/^[a-f0-9]{24}$/).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(40),
 });
@@ -28,7 +30,7 @@ export function GET(req: Request) {
     const { q, folder, cursor, limit } = parsed.data;
     await db();
     const filter: Record<string, unknown> = {};
-    if (folder) filter.folder = folder;
+    filter.folder = folder ?? { $ne: "avatars" };
     if (cursor) filter._id = { $lt: cursor };
     if (q) { const re = new RegExp(escapeRe(q), "i"); filter.$or = [{ filename: re }, { alt: re }, { tags: re }]; }
     const rows = (await MediaAsset.find(filter).sort({ _id: -1 }).limit(limit + 1).lean()) as unknown as Record<string, unknown>[];
@@ -44,7 +46,7 @@ export function POST(req: Request) {
     if (!(await rateLimit(`upload:${admin.id}`, 120, 60))) return NextResponse.json({ error: "Too many uploads. Slow down." }, { status: 429 });
     const form = await req.formData().catch(() => null);
     if (!form) return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
-    const folder = z.enum(MEDIA_FOLDERS).catch("general").parse(form.get("folder"));
+    const folder = z.enum(ADMIN_FOLDERS).catch("general").parse(form.get("folder"));
     const files = form.getAll("files").filter((f): f is File => f instanceof File);
     if (files.length === 0) return NextResponse.json({ error: "No files" }, { status: 400 });
     if (files.length > MAX_FILES) return NextResponse.json({ error: `At most ${MAX_FILES} files per request` }, { status: 400 });

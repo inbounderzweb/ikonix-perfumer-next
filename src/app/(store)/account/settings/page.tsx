@@ -9,6 +9,7 @@ import { Card } from "@/components/account/ui";
 import { SettingsActions } from "@/components/account/settings-actions";
 import { fmtDate } from "@/lib/format";
 import { maskMobile } from "@/lib/phone";
+import { CUSTOMER_PROFILE_EDIT_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Account Settings", robots: { index: false } };
 
@@ -26,7 +27,7 @@ export default async function SettingsPage() {
         <div className="flex justify-between gap-4"><dt>Email</dt><dd className="break-all">{p?.email || "—"}</dd></div>
         <div className="flex justify-between gap-4"><dt>Mobile</dt><dd>{p?.mobile ? `${maskMobile(p.mobile)}${p.mobileVerified ? " ✓" : ""}` : "—"}</dd></div>
         <div className="flex justify-between gap-4"><dt>Member since</dt><dd>{p ? fmtDate(p.createdAt) : ""}</dd></div>
-      </dl><p className="mt-3 font-fancy text-sm"><Link href="/account/profile" className="underline">Edit profile or change mobile</Link> · <Link href="/account/addresses" className="underline">Manage addresses</Link></p></Card>
+      </dl><p className="mt-3 font-fancy text-sm">{CUSTOMER_PROFILE_EDIT_ENABLED && <><Link href="/account/profile" className="underline">Edit profile or change mobile</Link> · </>}<Link href="/account/addresses" className="underline">Manage addresses</Link></p></Card>
       <Card title="Sign-in methods"><ul className="font-fancy text-sm text-[#3f342c]"><li>Mobile OTP: {p?.authProviders.includes("mobile") ? "enabled" : "not set up"}</li><li>Google: {p?.authProviders.includes("google") ? `linked (${p.googleEmail})` : "not linked. Sign in with Google using the same email to link it."}</li></ul></Card>
       <Card title="Active sessions">
         <ul className="space-y-2 font-fancy text-sm text-[#3f342c]">{sessions.map((s) => <li key={String(s._id)} className="flex justify-between gap-3"><span>{s.deviceLabel ?? "Browser"} · {s.authMethod === "GOOGLE" ? "Google" : "OTP"}{String(s._id) === me.sessionId && <b className="ml-2 text-green-700">This device</b>}</span><span className="text-xs text-[#6b5446]">Active {fmtDate(s.lastSeenAt ?? s.createdAt, true)}</span></li>)}</ul>

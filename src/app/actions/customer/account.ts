@@ -14,11 +14,14 @@ import { deleteAddress, saveAddress, setDefaultAddress, type AddressDTO } from "
 import { addToWishlist, removeFromWishlist } from "@/server/customer/wishlist";
 import { reorderLines, type ReorderResult } from "@/server/customer/orders";
 import { auditCustomer } from "@/server/customer/audit";
+import { CUSTOMER_PROFILE_EDIT_ENABLED } from "@/lib/features";
 
 type Res = { ok: true; message?: string } | { ok: false; error: string; fields?: Record<string, string> };
 const SIGN_IN = { ok: false as const, error: "Please sign in to continue." };
+const PROFILE_OFF = { ok: false as const, error: "Profile updates are not available." };
 
 export async function updateProfileAction(raw: unknown): Promise<Res> {
+  if (!CUSTOMER_PROFILE_EDIT_ENABLED) return PROFILE_OFF;
   const c = await getCustomer(); if (!c) return SIGN_IN;
   const p = profileInput.safeParse(raw); // .strict(): email / mobile / role fields from the client are rejected
   if (!p.success) return { ok: false, error: "Please check the highlighted fields.", fields: fieldErrors(p.error) };
@@ -31,6 +34,7 @@ export async function updateProfileAction(raw: unknown): Promise<Res> {
 
 /** Change/add mobile, step 1: OTP goes to the NEW number. It is not used for anything until step 2 succeeds. */
 export async function requestMobileChange(mobileRaw: string): Promise<{ ok: true; message: string; mock: boolean; resendAfterSec: number } | { ok: false; error: string }> {
+  if (!CUSTOMER_PROFILE_EDIT_ENABLED) return PROFILE_OFF;
   const c = await getCustomer(); if (!c) return SIGN_IN;
   const mobile = normalizeMobile(mobileRaw);
   if (!mobile) return { ok: false, error: "Enter a valid 10-digit mobile number." };
@@ -44,6 +48,7 @@ export async function requestMobileChange(mobileRaw: string): Promise<{ ok: true
 }
 
 export async function confirmMobileChange(mobileRaw: string, code: string): Promise<Res> {
+  if (!CUSTOMER_PROFILE_EDIT_ENABLED) return PROFILE_OFF;
   const c = await getCustomer(); if (!c) return SIGN_IN;
   const mobile = normalizeMobile(mobileRaw);
   if (!mobile || !/^\d{6}$/.test(code.replace(/\s/g, ""))) return { ok: false, error: "Enter the 6-digit code." };

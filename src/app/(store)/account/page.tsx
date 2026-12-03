@@ -6,6 +6,7 @@ import { getProfile } from "@/server/customer/profile";
 import { listAddresses } from "@/server/customer/addresses";
 import { Card, Empty, OrderCard } from "@/components/account/ui";
 import { fmtDate } from "@/lib/format";
+import { CUSTOMER_PROFILE_EDIT_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = { title: "My Account", robots: { index: false } };
 
@@ -20,7 +21,7 @@ export default async function AccountHome() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cards.map(([l, n]) => <div key={l} className="rounded-2xl border border-[#e7dbd3] bg-[#fbf7f4] p-4"><p className="font-heading text-3xl text-[#8C7367]">{n}</p><p className="font-fancy text-sm text-[#53443D]">{l}</p></div>)}
       </div>
-      {pct < 100 && (
+      {CUSTOMER_PROFILE_EDIT_ENABLED && pct < 100 && (
         <Card title="Complete your profile">
           <div className="h-2 overflow-hidden rounded-full bg-[#ecdfd6]"><div className="h-full bg-[#8C7367]" style={{ width: `${pct}%` }} /></div>
           <p className="mt-2 font-fancy text-sm text-[#53443D]">{pct}% complete. Still missing: {profile?.completion.missing.join(", ")}. <Link href="/account/profile" className="underline">Update profile</Link></p>
