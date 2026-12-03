@@ -105,6 +105,7 @@ const orderSchema = new Schema(
     userId: { type: ObjectId, ref: "User", default: null }, // null = guest checkout
     status: { type: String, enum: ORDER_STATUS, default: "PENDING" },
     paymentStatus: { type: String, enum: PAYMENT_STATUS, default: "CREATED" },
+    staffViewedBy: { type: [ObjectId], default: undefined }, // staff who opened the order: drives the new-orders badge
     currency: { type: String, default: "INR" },
     items: { type: [orderItemSchema], validate: [(v: unknown[]) => v.length > 0, "An order needs at least one item"] },
     subtotal: { ...money(), required: true },

@@ -24,7 +24,7 @@ The same code also powers **Admin → Products → Bulk upload** (`/admin/produc
 - **Source files are never changed.** Images are only read from `public/`.
 - **Safe target.** The scripts refuse to run when:
   - `MONGODB_URI` is a local database (unless you pass `--allow-local`)
-  - `CLOUDINARY_CLOUD_NAME` is not `iombhcei` (override with `BULK_EXPECT_CLOUD`)
+  - `CLOUDINARY_CLOUD_NAME` is not `hmpck3dr` (override with `BULK_EXPECT_CLOUD`)
 
 ### Cloudinary public ids
 

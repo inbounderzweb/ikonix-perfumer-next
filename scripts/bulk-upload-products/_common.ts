@@ -12,7 +12,7 @@ import type { ImageLoader } from "../../src/server/catalogue/bulk-import";
 export const ROOT = process.cwd();
 export const SOURCE_FILE = path.resolve(ROOT, process.argv.slice(2).find((a) => a.startsWith("--source="))?.slice(9) ?? "public/ikonix/export/all-products.json");
 export const REPORT_DIR = path.join(ROOT, "audit/bulk-upload");
-export const EXPECTED_CLOUD = process.env.BULK_EXPECT_CLOUD ?? "iombhcei";
+export const EXPECTED_CLOUD = process.env.BULK_EXPECT_CLOUD ?? "hmpck3dr";
 export const args = new Set(process.argv.slice(2));
 export const flag = (name: string) => args.has(`--${name}`);
 export const option = (name: string) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.split("=").slice(1).join("=");

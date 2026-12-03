@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Types } from "mongoose";
 import type { Shipment } from "@/server/shipping/tracking/shipments";
-import { Badge, Card, PageHeader, Table, formatDate, formatINR } from "@/components/admin/ui";
+import { Badge, Card, PageHeader, Table, button, formatDate, formatINR } from "@/components/admin/ui";
 import { OrderActions } from "@/components/admin/order-actions";
 import { isLegacyOrderNumber, isViewableOrderNumber } from "@/lib/order-number";
 import { allowedNext } from "@/server/commerce/order-flow";
+import { hasReceipt, receiptHref } from "@/lib/receipt";
+import { markOrderViewed } from "@/server/admin/new-orders";
 import { requireAdminPage } from "@/server/auth/guard";
 import { db } from "@/server/db";
 import { Notification, Order, Payment, Refund } from "@/server/models";
@@ -25,6 +27,7 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
   type O = { _id: Types.ObjectId; orderNumber: string; status: string; paymentStatus: string; items: { productName: string; variantLabel: string; sku: string; freeQuantity?: number; offer?: { offerId: string; label: string; pricingBasis: string; savedAmount: number } | null; quantity: number; unitSalePrice: number; lineTotal: number; imageUrl?: string }[]; subtotal: number; discountTotal: number; shippingTotal: number; taxTotal: number; grandTotal: number; contact: { name: string; phone: string; email?: string }; shippingAddress: A; shippingMethodName: string; customerNote?: string; placedAt: Date; statusHistory: { from?: string; to: string; note?: string; description?: string; actorType: string; at: Date }[]; shipments?: Shipment[] };
   const o = (await Order.findOne({ orderNumber }).lean()) as unknown as O | null;
   if (!o) notFound();
+  await markOrderViewed(o._id, admin.id).catch((e) => console.error("mark order viewed failed", e instanceof Error ? e.message : e)); // badge only: never block the page
   const [pay, refunds] = await Promise.all([
     Payment.findOne({ orderId: o._id }).lean() as unknown as Promise<{ providerOrderId: string; providerPaymentId?: string; method?: string; methodDetail?: string; status: string; amount: number; failureReason?: string } | null>,
     Refund.find({ orderId: o._id }).sort({ createdAt: -1 }).lean() as unknown as Promise<{ amount: number; status: string; reason?: string; createdAt: Date }[]>,
@@ -35,7 +38,7 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
   const a = o.shippingAddress;
   return (
     <>
-      <PageHeader title={o.orderNumber} subtitle={`Placed ${formatDate(o.placedAt)}`} actions={<><Badge tone={o.status === "CANCELLED" ? "danger" : "ok"}>{o.status.toLowerCase().replace(/_/g, " ")}</Badge><Badge tone={o.paymentStatus === "CAPTURED" ? "ok" : "warn"}>{o.paymentStatus.toLowerCase().replace(/_/g, " ")}</Badge><Link href="/admin/orders" className="text-sm text-a-muted underline">All orders</Link></>} />
+      <PageHeader title={o.orderNumber} subtitle={`Placed ${formatDate(o.placedAt)}`} actions={<><Badge tone={o.status === "CANCELLED" ? "danger" : "ok"}>{o.status.toLowerCase().replace(/_/g, " ")}</Badge><Badge tone={o.paymentStatus === "CAPTURED" ? "ok" : "warn"}>{o.paymentStatus.toLowerCase().replace(/_/g, " ")}</Badge>{hasReceipt(o.paymentStatus) && <a href={receiptHref(o.orderNumber)} target="_blank" rel="noopener" className={button("secondary")}>Print receipt</a>}<Link href="/admin/orders" className="text-sm text-a-muted underline">All orders</Link></>} />
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Card title="Items">

@@ -11,6 +11,9 @@ node_modules
 public/ikonix/products/*
 !public/ikonix/products/.gitkeep
 
+# Cloudinary migration manifest and link journals (record ids); keep local
+scripts/cloudinary-migration/reports/
+
 # local-only OAuth secrets
 .secrets/
 

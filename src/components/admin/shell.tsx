@@ -8,7 +8,30 @@ import { setThemeAction } from "@/app/actions/admin/theme";
 import { logoutAction } from "@/app/actions/admin/auth";
 import type { Theme } from "@/lib/admin-theme";
 
-export type NavItem = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"]; exact?: boolean };
+export type NavItem = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"]; exact?: boolean; badge?: "newOrders" };
+
+const POLL_MS = 30_000;
+
+/** New-order count for the menu badge: server value first, then refreshed on navigation, on tab focus and every 30 s while visible. */
+function useNewOrders(initial: number | null, pathname: string) {
+  const [count, setCount] = useState(initial);
+  useEffect(() => {
+    if (initial === null) return; // no orders permission: nothing to show or poll
+    let stop = false;
+    const load = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/admin/orders/new-count", { cache: "no-store" });
+        if (res.ok && !stop) setCount(((await res.json()) as { count: number }).count);
+      } catch { /* offline: keep the last value */ }
+    };
+    void load();
+    const timer = setInterval(load, POLL_MS);
+    document.addEventListener("visibilitychange", load);
+    return () => { stop = true; clearInterval(timer); document.removeEventListener("visibilitychange", load); };
+  }, [initial, pathname]);
+  return count;
+}
 
 function useCollapsed() {
   // Persisted per browser; the server snapshot is "expanded", so hydration never mismatches.
@@ -22,8 +45,10 @@ function useCollapsed() {
   return [collapsed, (v: boolean) => { setOverride(v); try { localStorage.setItem("ikx_admin_nav", v ? "1" : "0"); } catch { /* private mode */ } }] as const;
 }
 
-export function AdminShell({ nav, user, initialTheme, children }: { nav: NavItem[]; user: { name: string; email: string; roles: string[] }; initialTheme: Theme; children: ReactNode }) {
+export function AdminShell({ nav, user, initialTheme, initialNewOrders = null, children }: { nav: NavItem[]; user: { name: string; email: string; roles: string[] }; initialTheme: Theme; initialNewOrders?: number | null; children: ReactNode }) {
   const pathname = usePathname();
+  const newOrders = useNewOrders(initialNewOrders, pathname);
+  const badgeOf = (i: NavItem) => (i.badge === "newOrders" && newOrders ? newOrders : 0);
   const [openAt, setOpenAt] = useState<string | null>(null); // mobile drawer; closes itself when the route changes
   const open = openAt === pathname;
   const [collapsed, setCollapsed] = useCollapsed();
@@ -47,13 +72,20 @@ export function AdminShell({ nav, user, initialTheme, children }: { nav: NavItem
 
   const navList = (compact: boolean) => (
     <nav aria-label="Admin" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-      {nav.map((i) => (
-        <Link key={i.href} href={i.href} title={compact ? i.label : undefined} aria-current={isActive(i) ? "page" : undefined}
-          className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${isActive(i) ? "bg-a-accent text-a-accent-fg" : "text-a-muted hover:bg-a-raised hover:text-a-fg"} ${compact ? "justify-center px-0" : ""}`}>
-          <Icon name={i.icon} className="h-5 w-5 flex-shrink-0" />
-          <span className={compact ? "sr-only" : ""}>{i.label}</span>
-        </Link>
-      ))}
+      {nav.map((i) => {
+        const n = badgeOf(i);
+        const shown = n > 99 ? "99+" : String(n);
+        return (
+          <Link key={i.href} href={i.href} title={compact ? (n ? `${i.label} (${n} new)` : i.label) : undefined} aria-current={isActive(i) ? "page" : undefined}
+            className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${isActive(i) ? "bg-a-accent text-a-accent-fg" : "text-a-muted hover:bg-a-raised hover:text-a-fg"} ${compact ? "justify-center px-0" : ""}`}>
+            <Icon name={i.icon} className="h-5 w-5 flex-shrink-0" />
+            <span className={compact ? "sr-only" : "flex-1"}>{i.label}{n > 0 && <span className="sr-only">, {n} new</span>}</span>
+            {n > 0 && (compact
+              ? <span aria-hidden className="absolute right-2 top-1.5 min-w-4 rounded-full bg-a-danger px-1 text-center text-[10px] font-semibold leading-4 text-white">{shown}</span>
+              : <span aria-hidden className="min-w-5 rounded-full bg-a-danger px-1.5 text-center text-xs font-semibold leading-5 text-white">{shown}</span>)}
+          </Link>
+        );
+      })}
     </nav>
   );
   const brand = (compact: boolean) => (

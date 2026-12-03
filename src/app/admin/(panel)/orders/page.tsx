@@ -8,13 +8,15 @@ import { ORDER_STATUS, PAYMENT_STATUS } from "@/server/models/commerce";
 import { escapeRe } from "@/server/admin/products";
 import { DEFAULT_PAGE_SIZE, dateRange, one, pageParam, qs, sizeParam, sortParam } from "@/server/admin/util";
 import { expirePendingOrders } from "@/server/commerce/orders";
+import { hasReceipt, receiptHref } from "@/lib/receipt";
+import { NEW_ORDER_STATUS } from "@/server/admin/new-orders";
 
 export const metadata: Metadata = { title: "Orders" };
 const SORTS = { placed: "placedAt", order: "orderNumber", customer: "contact.name", status: "status", payment: "paymentStatus", total: "grandTotal" } as const;
 const tone = (s: string) => (["DELIVERED", "CONFIRMED"].includes(s) ? "ok" : ["CANCELLED", "REFUNDED"].includes(s) ? "danger" : "warn") as "ok" | "danger" | "warn";
 
 export default async function OrdersPage({ searchParams }: PageProps<"/admin/orders">) {
-  await requireAdminPage("orders.read");
+  const admin = await requireAdminPage("orders.read");
   const sp = await searchParams;
   const q = one(sp.q).trim().slice(0, 60);
   const status = one(sp.status);
@@ -33,8 +35,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   else if (source === "new") filter["legacy.source"] = { $exists: false };
   const placed = dateRange(from, to); if (placed) filter.placedAt = placed;
   if (q) { const re = new RegExp(escapeRe(q), "i"); filter.$or = [{ orderNumber: re }, { "contact.phone": re }, { "contact.name": re }, { "contact.email": re }]; }
-  type O = { orderNumber: string; status: string; paymentStatus: string; grandTotal: number; placedAt: Date; contact: { name: string; phone: string }; items: unknown[]; legacy?: { source?: string } };
-  const [total, rows] = await Promise.all([Order.countDocuments(filter), Order.find(filter, "orderNumber status paymentStatus grandTotal placedAt contact items legacy.source").sort(sort.mongo).skip((page - 1) * size).limit(size).lean() as unknown as Promise<O[]>]);
+  type O = { orderNumber: string; status: string; paymentStatus: string; grandTotal: number; placedAt: Date; contact: { name: string; phone: string }; items: unknown[]; legacy?: { source?: string }; staffViewedBy?: unknown[] };
+  const [total, rows] = await Promise.all([Order.countDocuments(filter), Order.find(filter, "orderNumber status paymentStatus grandTotal placedAt contact items legacy.source staffViewedBy").sort(sort.mongo).skip((page - 1) * size).limit(size).lean() as unknown as Promise<O[]>]);
   const testPhones = new Set(((await TestLogin.find({}, "mobile").lean()) as unknown as { mobile: string }[]).map((t) => t.mobile));
   const base = { q, status, payment, source, from, to, sort: sort.key === "placed" && sort.dir === "desc" ? "" : sort.key, dir: sort.key === "placed" && sort.dir === "desc" ? "" : sort.dir, size: size === DEFAULT_PAGE_SIZE ? "" : size };
   const url = (o: Record<string, string | number | undefined>) => `/admin/orders?${qs({ ...base, ...o })}`;
@@ -54,14 +56,15 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         <button className={button("secondary")}>Filter</button>
         {filtered && <Link href="/admin/orders" className="px-2 py-2 text-sm text-a-muted underline">Clear</Link>}
       </form>
-      <Table head={[{ label: "Order", sort: "order" }, { label: "Customer", sort: "customer" }, "Items", { label: "Status", sort: "status" }, { label: "Payment", sort: "payment" }, { label: "Total", sort: "total" }, { label: "Placed", sort: "placed" }]} sort={{ key: sort.key, dir: sort.dir }} sortHref={(key, dir) => url({ sort: key, dir, page: undefined })} empty={rows.length ? undefined : "No orders found."}>
+      <Table head={[{ label: "Order", sort: "order" }, { label: "Customer", sort: "customer" }, "Items", { label: "Status", sort: "status" }, { label: "Payment", sort: "payment" }, { label: "Total", sort: "total" }, { label: "Placed", sort: "placed" }, { label: "Receipt", className: "text-right" }]} sort={{ key: sort.key, dir: sort.dir }} sortHref={(key, dir) => url({ sort: key, dir, page: undefined })} empty={rows.length ? undefined : "No orders found."}>
         {rows.map((o) => (
           <tr key={o.orderNumber} className="hover:bg-a-raised/60">
-            <td><Link href={`/admin/orders/${o.orderNumber}`} className="font-medium text-a-accent underline">{o.orderNumber}</Link>{o.legacy?.source && <> <Badge tone="neutral">imported</Badge></>}</td>
+            <td><Link href={`/admin/orders/${o.orderNumber}`} className="font-medium text-a-accent underline">{o.orderNumber}</Link>{o.legacy?.source && <> <Badge tone="neutral">imported</Badge></>}{o.status === NEW_ORDER_STATUS && !o.staffViewedBy?.some((v) => String(v) === admin.id) && <> <Badge tone="danger">new</Badge></>}</td>
             <td>{o.contact.name} {testPhones.has(o.contact.phone) && <Badge tone="warn">test</Badge>}<br /><span className="text-xs text-a-muted">{o.contact.phone}</span></td><td>{o.items.length}</td>
             <td><Badge tone={tone(o.status)}>{o.status.toLowerCase().replace(/_/g, " ")}</Badge></td>
             <td><Badge tone={o.paymentStatus === "CAPTURED" ? "ok" : o.paymentStatus.includes("REFUND") ? "danger" : "warn"}>{o.paymentStatus.toLowerCase().replace(/_/g, " ")}</Badge></td>
             <td>{formatINR(o.grandTotal)}</td><td className="whitespace-nowrap text-a-muted">{formatDate(o.placedAt)}</td>
+            <td className="text-right">{hasReceipt(o.paymentStatus) ? <a href={receiptHref(o.orderNumber)} target="_blank" rel="noopener" className={button("secondary", "whitespace-nowrap !px-2.5 !py-1.5 text-xs")} aria-label={`Print receipt for ${o.orderNumber}`} title="Opens the receipt in a new tab">Print</a> : <span className="text-xs text-a-muted" title="Receipts are for paid orders only">—</span>}</td>
           </tr>
         ))}
       </Table>

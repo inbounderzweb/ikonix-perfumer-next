@@ -33,8 +33,9 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { allowedOrigins } },
   images: {
     // Product photos come from Cloudinary and are resized there by src/lib/cloudinary-loader.ts.
-    // The allow-list still pins this account's path in case the default loader is ever used.
-    remotePatterns: [new URL(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME ?? "unset"}/image/upload/**`), { protocol: "https", hostname: "*.googleusercontent.com", pathname: "/**" }],
+    // Profile photos use the default loader, so every account that database links may point to must be listed.
+    // The previous account (iombhcei) can be removed once no link points to it.
+    remotePatterns: [...[...new Set([process.env.CLOUDINARY_CLOUD_NAME ?? "unset", "hmpck3dr", "iombhcei"])].map((cloud) => new URL(`https://res.cloudinary.com/${cloud}/image/upload/**`)), { protocol: "https", hostname: "*.googleusercontent.com", pathname: "/**" }],
   },
   async headers() {
     return [

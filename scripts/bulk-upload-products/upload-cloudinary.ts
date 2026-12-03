@@ -1,5 +1,5 @@
 // Step 2: upload the images of products that do not exist on the target yet, into the media library
-// (Cloudinary account iombhcei + media_assets). Images of products already present are skipped.
+// (Cloudinary account hmpck3dr + media_assets). Images of products already present are skipped.
 // Idempotent: identical content is stored once (SHA-256), so re-running or resuming never duplicates.
 // Writes audit/bulk-upload/upload-manifest.json (source path → Cloudinary public id / URL).
 // Flags: --dry-run (validate only), --only=86,87 (legacy ids), --concurrency=4

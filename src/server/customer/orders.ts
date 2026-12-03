@@ -110,6 +110,11 @@ async function fetchDetail(filter: Record<string, unknown>) {
   return toDetail(o, rows.map((e) => ({ description: e.eventDescription || e.eventCode.replace(/_/g, " ").toLowerCase(), office: e.eventOffice ?? null, reason: e.nonDeliveryReason ?? null, at: e.eventAt.toISOString() })), pay);
 }
 
+/** Staff lookup (admin receipt). Callers must check staff permission first. Includes imported legacy orders. */
+export async function getOrderForStaff(orderNumber: string) {
+  return isViewableOrderNumber(orderNumber) ? fetchDetail({ orderNumber }) : null;
+}
+
 /** Trusted server-side lookup (notifications only): no ownership check. Never expose to a request without staff auth. */
 export async function getOrderTrusted(orderNumber: string) {
   return /^IKX-\d{6}-\d{5}$/.test(orderNumber) ? fetchDetail({ orderNumber }) : null;
