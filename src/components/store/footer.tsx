@@ -53,8 +53,7 @@ export function Footer() {
       </div>
       <div className="mx-auto mt-8 flex w-[90%] flex-col items-center justify-between gap-2 border-t border-[#E0D6CF] pt-4 text-center text-xs md:flex-row md:gap-0 md:text-sm lg:w-[80%]">
         <p>Copyright © {new Date().getFullYear()} &nbsp;|&nbsp; Ikonix Perfumer &nbsp;|&nbsp; All Rights Reserved</p>
-        {/* Legacy shows these as plain text with no pages behind them; kept as text until the policy content is supplied. */}
-        <div className="mt-2 flex gap-4 md:mt-0"><p>Terms &amp; Conditions</p><p>Privacy Policy</p><CookieSettingsLink className="underline" /></div>
+        <div className="mt-2 flex gap-4 md:mt-0"><Link href="/terms-and-conditions" className="hover:underline">Terms &amp; Conditions</Link><Link href="/privacy-policy" className="hover:underline">Privacy Policy</Link><CookieSettingsLink className="underline" /></div>
       </div>
     </footer>
   );

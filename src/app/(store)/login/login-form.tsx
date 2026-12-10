@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { completeLoginWithName, sendLoginOtp, verifyLoginOtp, type OtpState } from "@/app/actions/customer/auth";
 
@@ -75,7 +76,7 @@ export function LoginForm({ next, google, initialError, mock, resendSeconds }: {
           </form>
         </div>
       )}
-      <p className="mt-5 text-center text-xs text-[#8C7367]">By continuing you agree to our terms and privacy policy.</p>
+      <p className="mt-5 text-center text-xs text-[#8C7367]">By continuing you agree to our <Link href="/terms-and-conditions" className="underline">Terms &amp; Conditions</Link> and <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.</p>
     </div>
   );
 }
